@@ -1,6 +1,7 @@
 import os, sys
 import mouette as M
 import numpy as np
+import torch
 
 import implicitlab as IL
 from implicitlab.data import PointSampler
@@ -56,15 +57,21 @@ M.mesh.save(geometry, os.path.join(OUTPUT_DIR, "input_geometry.obj"))
 
 ###### Training
 if geometry.dim == 2:
-    n_layers, layer_size = 10, 64
+    n_layers, layer_size = 6, 128
 elif geometry.dim == 3:
-    n_layers, layer_size = 12, 128
+    n_layers, layer_size = 10, 128
 
 
 # model = IL.nn.DenseLipBjorck(geometry.dim, layer_size, n_layers).to(DEVICE)
 # model = IL.nn.DenseLipAOL(geometry.dim, layer_size, n_layers2).to(DEVICE)
 # model = IL.nn.DenseLipCPL(geometry.dim, layer_size, n_layers).to(DEVICE)
-model = IL.nn.DenseLipSDP(geometry.dim, layer_size, n_layers).to(DEVICE)
+# model = IL.nn.DenseLipSDP(geometry.dim, layer_size, n_layers).to(DEVICE)
+
+enc = IL.nn.encodings.LipschitzFourierEncoding(geometry.dim, layer_size//4)
+model = IL.nn.ImplicitSequential(
+    enc,
+    IL.nn.DenseLipSDP(enc.output_dim, layer_size, n_layers)
+).to(DEVICE)
 print(f"{IL.nn.count_parameters(model)} parameters")
 
 
@@ -80,20 +87,17 @@ class UpdateHkrRegulCB(callbacks.Callback):
             trainer.lossfun.lmbd = self.when[epoch]
             print("Updated loss regul weight to", self.when[epoch])
 
-
-MARGIN = 0.01
-
 trainer = hKRTrainer(TrainingConfig(
     BATCH_SIZE=2**15,
     TEST_BATCH_SIZE=2**17,
     N_EPOCHS=3000,
-    LEARNING_RATE=1e-4,
+    LEARNING_RATE=1e-3,
     DEVICE=DEVICE,
     OPTIMIZER="adam",
     MATMUL_PRECISION="high",
     COMPILE=True
     ),
-    margin=MARGIN, 
+    margin=0.01, 
     lmbd=100.
 )
 
@@ -108,7 +112,7 @@ if geometry.dim == 2:
     trainer.add_callbacks(callbacks.Render2DCB(OUTPUT_DIR, 500, n_contours=31))
 elif geometry.dim == 3:
     trainer.add_callbacks(callbacks.MarchingCubeCB(OUTPUT_DIR, 500, res=256, iso=0))
-# trainer.add_scheduler(CosineAnnealingLR, trainer.config.N_EPOCHS, 1e-3*trainer.config.LEARNING_RATE)
+trainer.add_scheduler(torch.optim.lr_scheduler.CosineAnnealingLR, trainer.config.N_EPOCHS, 1e-3*trainer.config.LEARNING_RATE)
 
 trainer.set_training_data(train_data)
 # trainer.set_test_data(test_data)

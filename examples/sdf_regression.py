@@ -11,7 +11,6 @@ OUTPUT_DIR = "output"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 geometry = IL.load_geometry(sys.argv[1])
 geometry = IL.data.extract_boundary_polyline_from_2D_mesh(geometry)
-print(geometry.geom_type)
 
 DEVICE = IL.utils.get_device()
 
@@ -30,9 +29,9 @@ train_data = IL.data.make_tensor_dataset((points, val))
 # test_pts, test_val = sampler.sample(2**14, on_ratio=0.1)
 # test_data = IL.data.make_tensor_dataset((test_pts, test_val))
 
-pc = M.mesh.from_arrays(points)
-pc.vertices.register_array_as_attribute("val", val)
-M.mesh.save(pc, os.path.join(OUTPUT_DIR, "train_pts.geogram_ascii"))
+# pc = M.mesh.from_arrays(points)
+# pc.vertices.register_array_as_attribute("val", val)
+# M.mesh.save(pc, os.path.join(OUTPUT_DIR, "train_pts.geogram_ascii"))
 
 ###### Training 
 

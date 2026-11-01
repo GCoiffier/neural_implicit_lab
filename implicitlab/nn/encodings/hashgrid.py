@@ -64,6 +64,9 @@ class MultiResDenseGridEncoding(ImplicitModel):
         Warning:
             The number of parameters can quickly blow up if large resolutions are used. The default finest_resolution of 128 already reaches in the millions. For better scaling, see the `MultiResHashGridEncoding` class.
 
+        Warning:
+            As this encoding relies on `F.grid_sample`, it cannot be differentiated twice. That means that any loss on the derivatives of the neural implicit will fail if the model contains this encoding.
+
         Args:
             input_dim (int): dimension of the input. This class only supports 2D or 3D inputs.
             domain (AABB, optional): domain of the grid defined as an axis-aligned bounding box. If not provided, the domain will be [0,1]^dim. Defaults to None.
@@ -90,17 +93,20 @@ class MultiResDenseGridEncoding(ImplicitModel):
         self.register_buffer("scale", (2/span).float(), persistent=False)
         self.register_buffer("shift", (-1 - 2*mini/span).float(), persistent=False)
 
-        b = math.exp((math.log(finest_resolution) - math.log(base_resolution))/(n_levels-1))
 
         levels = []
-        for level_idx in range(n_levels):
-            resolution = math.floor(base_resolution * (b ** level_idx))
-            levels.append(_DenseGrid(
-                dim = input_dim,
-                n_cells = resolution,
-                n_features=n_features_per_level,
-                smooth=smooth
-            ))
+        if n_levels == 1:
+            levels = [_DenseGrid(dim = input_dim, n_cells=finest_resolution, n_features=n_features_per_level, smooth=smooth)]
+        else:
+            b = math.exp((math.log(finest_resolution) - math.log(base_resolution))/(n_levels-1))
+            for level_idx in range(n_levels):
+                resolution = math.floor(base_resolution * (b ** level_idx))
+                levels.append(_DenseGrid(
+                    dim = input_dim,
+                    n_cells = resolution,
+                    n_features=n_features_per_level,
+                    smooth=smooth
+                ))
         self.levels = nn.ModuleList(levels)
 
     @property
@@ -198,6 +204,9 @@ class MultiResHashGridEncoding(ImplicitModel):
     """Multi-resolution hash encoding from Nvidia's instant NGP project.
     Instead of considering dense grids, considers a fixed-size hashmap of feature values at each resolution, enabling higher resolution without exploding the parameter count.
 
+    Warning:
+        This encoding cannot be differentiated twice. That means that any loss on the derivatives of the neural implicit will fail if the model contains this encoding.
+    
     References:
         [1] _Instant Neural Graphics Primitives with a Multiresolution Hash Encoding_, Müller et al., 2022  
         [2]  [https://nvlabs.github.io/instant-ngp](https://nvlabs.github.io/instant-ngp)  
@@ -239,20 +248,27 @@ class MultiResHashGridEncoding(ImplicitModel):
         self.register_buffer("span", torch.tensor(domain.span, dtype=torch.float32), persistent=False)
         
         # from paper [1] eq (3)
-        b = math.exp((math.log(finest_resolution) - math.log(base_resolution))/(n_levels-1))
 
         levels = []
-        for level_idx in range(n_levels):
-            resolution = math.floor(base_resolution * (b ** level_idx))
-            n_verts = (resolution+1) ** input_dim
-            hashmap_size = min(n_verts, 2 ** log2_hashmap_size)
-            levels.append(_HashGrid(
-                dim = input_dim,
-                n_features = n_features_per_level,
-                hashmap_size = hashmap_size,
-                dense = n_verts <= 2 ** log2_hashmap_size,
-                resolution = resolution
-            ))
+        if n_levels == 1:
+            levels = [_HashGrid(dim = input_dim, 
+                                n_features=n_features_per_level, 
+                                hashmap_size=hashmap_size, 
+                                dense = n_verts <= 2 ** log2_hashmap_size,
+                                resolution = finest_resolution)]
+        else:
+            b = math.exp((math.log(finest_resolution) - math.log(base_resolution))/(n_levels-1))
+            for level_idx in range(n_levels):
+                resolution = math.floor(base_resolution * (b ** level_idx))
+                n_verts = (resolution+1) ** input_dim
+                hashmap_size = min(n_verts, 2 ** log2_hashmap_size)
+                levels.append(_HashGrid(
+                    dim = input_dim,
+                    n_features = n_features_per_level,
+                    hashmap_size = hashmap_size,
+                    dense = n_verts <= 2 ** log2_hashmap_size,
+                    resolution = resolution
+                ))
         self.levels = nn.ModuleList(levels)
 
     @property

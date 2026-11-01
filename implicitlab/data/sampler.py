@@ -54,7 +54,7 @@ class PointSampler:
             if fields_on is not None and fields_other is not None:
                 self.fields = tuple(np.concatenate((_on, _other)) for (_on, _other) in zip(fields_on, fields_other))
         
-        if self.fields is None:
+        if not self.fields:
             return self.points
         elif len(self.fields)==1:
             return self.points, self.fields[0]

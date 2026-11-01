@@ -1,11 +1,13 @@
 import igl
 import mouette as M
 import numpy as np
+from collections import deque
 from scipy.spatial import KDTree
 
 from .base import FieldGenerator, UnsupportedGeometryFormat
-from .utils import pseudo_surface_from_polyline
 from ..geometry import GeometryType
+
+from time import time
 
 def Distance(geom: M.mesh.Mesh, signed: bool = True, square: bool = False):
     """Computes the distance to the geometry.
@@ -20,11 +22,11 @@ def Distance(geom: M.mesh.Mesh, signed: bool = True, square: bool = False):
     """
     match geom.geom_type:
         case GeometryType.POLYLINE_2D:
-            return _Distance2D(geom, signed, square)
+            return _Distance2DPolyline(geom, signed, square)
         case GeometryType.POINT_CLOUD_2D:
             return _Distance2DPointCloud(geom, signed, square)
         case GeometryType.SURFACE_MESH_3D:
-            return _Distance3D(geom, signed, square)
+            return _Distance3DMesh(geom, signed, square)
         case GeometryType.POLYLINE_3D:
             return _Distance3DPolyline(geom, signed, square)
         case GeometryType.POINT_CLOUD_3D:
@@ -71,24 +73,22 @@ class _Distance2DPointCloud(_BaseDistance):
 
 #######################################################################################
 
-class _Distance2D(_BaseDistance):
+class _Distance2DPolyline(_BaseDistance):
     def __init__(self, 
         polyline: M.mesh.PolyLine, 
         signed: bool, 
         square: bool
     ):
         super().__init__(signed, square)
-        self.V, self.F = pseudo_surface_from_polyline(polyline)
-    
-    def compute(self, query: np.ndarray) -> np.ndarray: 
-        if query.shape[1]==2:
-            query = np.pad(query, ((0,0),(0,1))) # make the points 3D
-        distance = igl.signed_distance(query, self.V, self.F)[0]
+        self.bvh = M.spatial.BoundingVolumeHierarchy(np.asarray(polyline.vertices)[:,:2], polyline.edges, allow_oriented=self.signed)
+
+    def compute(self, query: np.ndarray) -> np.ndarray:
+        distance, _ = self.bvh.query_distance(query, oriented=self.signed)
         return self._apply_distance_modifier(distance)
 
 #######################################################################################
 
-class _Distance3D(_BaseDistance):
+class _Distance3DMesh(_BaseDistance):
     
     def __init__(self, 
         mesh: M.mesh.SurfaceMesh,

@@ -1,2 +1,2 @@
-from .encodings import FourierEncoding, RandomFourierEncoding, HyperplaneEncoding, PointDistanceEncoding, GaussianPointDistanceEncoding
+from .encodings import FourierEncoding, RandomFourierEncoding, LipschitzFourierEncoding, HyperplaneEncoding, PointDistanceEncoding, GaussianPointDistanceEncoding
 from .hashgrid import MultiResDenseGridEncoding, MultiResHashGridEncoding

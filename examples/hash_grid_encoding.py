@@ -34,6 +34,7 @@ else:
     enc = IL.nn.encodings.MultiResDenseGridEncoding(geometry.dim, DOMAIN)
 
 model = IL.nn.ImplicitSequential(enc, IL.nn.MultiLayerPerceptron(enc.output_dim,64,3)).to(DEVICE)
+# model = IL.nn.ImplicitSequential(enc, IL.nn.DenseLipSDP(enc.output_dim,64,3, with_group_sort=False)).to(DEVICE)
 print(f"Parameter count: {IL.nn.count_parameters(model)}")
 
 # Setup trainer

@@ -2,6 +2,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 import numpy as np
+import math
 
 from ..implicit_model import ImplicitModel
 
@@ -10,7 +11,7 @@ class FourierEncoding(ImplicitModel):
     """
     Positional encoding used in neural radiance fields. Maps the input $x$ to
 
-    $$[\\sin(x),\\, \\cos(x),\\, \\sin(4x),\\, \\cos(4x),\\, ...,\\, \\sin(2^n\\,x),\\, \\cos(2^n\\,x)]$$
+    $$[\\sin(x),\\, \\cos(x),\\, \\sin(2x),\\, \\cos(2x),\\, ...,\\, \\sin(2^n\\,x),\\, \\cos(2^n\\,x)]$$
     """
     def __init__(self, input_dim: int, encoded_dim: int = 10):
         """
@@ -23,7 +24,43 @@ class FourierEncoding(ImplicitModel):
         if encoded_dim<1:
             raise ValueError("`encoded_dim` should be > 0")
         self.encoded_dim = encoded_dim
-        freqs = 2. ** torch.linspace(0., encoded_dim-1)
+        freqs = 2. ** torch.tensor(range(encoded_dim))
+        self.register_buffer('freqs', freqs, persistent=False)
+
+    @property
+    def output_dim(self):
+        return self.input_dim * self.encoded_dim * 2
+    
+    def forward(self, x: torch.Tensor):
+        x = x.unsqueeze(dim=-1) * self.freqs
+        x = torch.cat((torch.sin(x), torch.cos(x)), dim=-1)
+        return x.flatten(-2, -1)
+
+
+class LipschitzFourierEncoding(ImplicitModel):
+    """
+    Frequency encoding but each frequency is normalized so that the final function is 1-Lipschitz. 
+    Maps the input $x$ to
+
+    $$\\frac{1}{\\sqrt{2L}} [\\sin(x),\\, \\cos(x),\\, \\sin(2x)/2,\\, \\cos(2x)/2,\\, ...,\\, \\sin(2^n\\,x)/2^n,\\, \\cos(2^n\\,x)/2^n]$$
+    
+    References:
+        _Geometry Processing with Neural Fields_, Yang et al., 2023
+    """
+    def __init__(self, input_dim: int, encoded_dim: int, k_coeff_lip : float = 1.):
+        """
+        Args:
+            input_dim (int): dimension of the input points (usually 2 or 3).
+            encoded_dim (int): number of frequencies (i.e. half the size of the final encoded vector). Defaults to 10.
+            k_coeff_lip (float, optional): Lipschitz coefficient of the layer. Defaults to 1.
+        """
+        super().__init__()
+        self.input_dim = input_dim
+        if encoded_dim<1:
+            raise ValueError("`encoded_dim` should be > 0")
+        self.encoded_dim = encoded_dim
+        self.k_coeff_lip = k_coeff_lip
+        freqs = 2. ** torch.tensor(range(encoded_dim))
         self.register_buffer('freqs', freqs, persistent=False)
 
     @property
@@ -32,7 +69,8 @@ class FourierEncoding(ImplicitModel):
     
     def forward(self, x: torch.Tensor):
         x = x.unsqueeze(dim=-1) * self.freqs # (..., dim, L)
-        return torch.cat((torch.sin(x), torch.cos(x)), dim=-1)
+        x = self.k_coeff_lip / math.sqrt(self.output_dim) * torch.cat((torch.sin(x) / self.freqs, torch.cos(x) / self.freqs), dim=-1) 
+        return x.flatten(-2, -1)
 
 
 class RandomFourierEncoding(ImplicitModel):
@@ -46,7 +84,7 @@ class RandomFourierEncoding(ImplicitModel):
 
         Args:
             input_dim (int): dimension of the input points (usually 2 or 3).
-            encoded_dim (int): number of frequencies (i.e. half the size of the final encoded vector. the tensor `b` will have shape `(geometry.dim, 2*encoded_dim)`
+            encoded_dim (int): number of frequencies (i.e. half the size of the final encoded vector. the tensor `b` will have shape `(geometry.dim, encoded_dim)`
             stdv (float, optional): Standard variation of the normal distribution used to compute `b`. Defaults to 1..
 
         Raises:
@@ -61,12 +99,12 @@ class RandomFourierEncoding(ImplicitModel):
         self.encoded_dim = encoded_dim
         if encoded_dim<1:
             raise ValueError("`encoded_dim` should be > 0")
-        b = np.random.normal(0, stdv, size=(input_dim, encoded_dim//2))
+        b = np.random.normal(0, stdv, size=(input_dim, encoded_dim))
         self.register_buffer("b", torch.FloatTensor(b))
 
     @property
     def output_dim(self):
-        return self.input_dim * self.encoded_dim
+        return 2 * self.encoded_dim
 
     def forward(self, x: torch.Tensor):
         vp = 2 * torch.pi * x @ self.b

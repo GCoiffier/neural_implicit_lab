@@ -9,6 +9,7 @@ from implicitlab.training import callbacks
 
 os.makedirs("output", exist_ok=True)
 geometry = IL.load_geometry(sys.argv[1])
+geometry = IL.data.extract_boundary_polyline_from_2D_mesh(geometry)
 print(geometry.geom_type)
 
 DEVICE = IL.utils.get_device()
@@ -22,11 +23,11 @@ sampling_strat = IL.sampling_strategies.CombinedStrategy([
 ], [2., 1.])
 
 sampler = IL.PointSampler(geometry, sampling_strat, field)
-points, val = sampler.sample(500_000)
-train_data = IL.data.make_tensor_dataset((points, val), DEVICE)
+points, val = sampler.sample(2**19)
+train_data = IL.data.make_tensor_dataset((points, val))
 
-test_pts, test_val = sampler.sample(5_000)
-test_data = IL.data.make_tensor_dataset((test_pts, test_val), DEVICE)
+test_pts, test_val = sampler.sample(2**16)
+test_data = IL.data.make_tensor_dataset((test_pts, test_val))
 
 pc = M.mesh.from_arrays(points)
 pc.vertices.register_array_as_attribute("val", val)
@@ -35,35 +36,36 @@ M.mesh.save(pc, "output/train_pts.geogram_ascii")
 ###### Training 
 
 # setup model
+# enc = IL.nn.encodings.FourierEncoding(geometry.dim, 10)
+enc = IL.nn.encodings.RandomFourierEncoding(geometry.dim, 100)
 model = torch.nn.Sequential(
-    IL.nn.encodings.RandomFourierEncoding(geometry.dim, 1000),
-    IL.nn.MultiLayerPerceptron(1000, 128, 5)
+    enc,
+    IL.nn.MultiLayerPerceptron(enc.output_dim, 128, 5)
+
 ).to(DEVICE)
 
 print(f"{IL.nn.count_parameters(model)} parameters")
 
 # Setup trainer
 config = TrainingConfig(
-    BATCH_SIZE=1000,
-    TEST_BATCH_SIZE = 10000,
-    N_EPOCHS=200,
-    LEARNING_RATE=1e-4,
+    BATCH_SIZE=2**15,
+    TEST_BATCH_SIZE = 2**16,
+    N_EPOCHS=300,
+    LEARNING_RATE=1e-3,
     DEVICE=DEVICE
 )
 
-trainer = IL.training.SimpleRegressionTrainer(config, lossfun=torch.nn.MSELoss())
+trainer = IL.training.SimpleRegressionTrainer(config)
 
 trainer.add_callbacks(
+    callbacks.PrinterCB(),
     callbacks.LoggerCB("output/training_log.txt"),
 )
 if geometry.dim == 2:
-    trainer.add_callbacks(callbacks.Render2DCB("output", 10))
+    trainer.add_callbacks(callbacks.Render2DCB("output", 100))
 elif geometry.dim == 3:
-    domain = M.geometry.AABB([-1.5]*geometry.dim, [1.5]*geometry.dim)
-    trainer.add_callbacks(callbacks.MarchingCubeCB("output", 10, res=400))
+    trainer.add_callbacks(callbacks.MarchingCubeCB("output", 100))
 
 trainer.set_training_data(train_data)
 trainer.set_test_data(test_data)
 trainer.train(model)
-
-IL.nn.save_model(model, "output/model.pt")

@@ -3,7 +3,6 @@ import mouette as M
 import numpy as np
 
 from .base import FieldGenerator, UnsupportedGeometryFormat
-from .utils import pseudo_surface_from_polyline
 from ..geometry import GeometryType
 
 def Occupancy(geom : M.mesh.Mesh, v_in:float, v_out:float, v_on:float):
@@ -48,13 +47,15 @@ class _Occupancy2D(_BaseOccupancy):
     def __init__(self, geom : M.mesh.PolyLine, v_in, v_out, v_on):
         super().__init__(v_in, v_out, v_on)
         self.geom_object = geom
-        self.V, self.F = pseudo_surface_from_polyline(geom)
+        V = np.ascontiguousarray(geom.vertices)
+        E = np.ascontiguousarray(geom.edges)
+        self.bvh = M.spatial.BoundingVolumeHierarchy(V, E)
 
     def compute(self, query : np.ndarray) -> np.ndarray:
         if query.shape[1]==2:
             query = np.hstack((query, np.zeros((query.shape[0], 1))))
-        wn = igl.fast_winding_number(self.V, self.F, query)
-        occ = np.where(wn>=0.5, self.v_in, self.v_out)
+        sdf, _ = self.bvh.query_distance(query, oriented=True)
+        occ = np.where(sdf<=0., self.v_in, self.v_out)
         return occ
 
 #######################################################################################

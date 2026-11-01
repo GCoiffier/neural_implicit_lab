@@ -289,6 +289,7 @@ class Trainer:
             epoch += starting_epoch
             self.metrics["epoch"] = epoch+1
             for cb in self.callbacks: cb.callOnBeginEpoch(self, model)
+            if self.config.DEVICE.type == 'cuda' : torch.cuda.synchronize()
             t0 = time.time()
             train_loss = 0. # accumulated loss function over all batches for monitoring purposes
             for data in self.train_data_loader:
@@ -299,6 +300,7 @@ class Trainer:
                 train_loss += train_batch_loss.detach()
                 self.optimizer.step()
                 for cb in self.callbacks: cb.callOnEndForward(self, model)
+            if self.config.DEVICE.type == 'cuda' : torch.cuda.synchronize()
             self.metrics["train_loss"] = train_loss
             self.metrics["epoch_time"] = time.time() - t0
             self.step_scheduler()                

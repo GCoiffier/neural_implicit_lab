@@ -6,8 +6,6 @@ from scipy.spatial import KDTree
 from .base import FieldGenerator, UnsupportedGeometryFormat
 from ..geometry import GeometryType
 
-from .utils import extrude_2D_polyline
-
 #######################################################################################
 
 def Nearest(geom : M.mesh.Mesh):
@@ -41,10 +39,12 @@ class _Nearest2D_Polyline(FieldGenerator):
     
     def __init__(self, pl : M.mesh.PolyLine):
         super().__init__()
-        self.V, self.F = extrude_2D_polyline(pl, 10.)
+        V = np.ascontiguousarray(pl.vertices)
+        E = np.ascontiguousarray(pl.edges)
+        self.bvh = M.spatial.BoundingVolumeHierarchy(V, E)
 
     def compute(self, query: np.ndarray) -> np.ndarray:
-        return igl.signed_distance(query, self.V, self.F)[2]
+        return self.bvh.query_distance(query)[1]
 
 #######################################################################################
 

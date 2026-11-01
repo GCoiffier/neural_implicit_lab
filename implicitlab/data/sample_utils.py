@@ -1,5 +1,6 @@
 import numpy as np
 import mouette as M
+import torch
 
 from .geometry import GeometryType
 
@@ -36,18 +37,20 @@ def sample_points_and_normals2D(polyline, n_pts):
     return sampled_pts, sampled_normals
 
 
-def sample_unit_disk(n_pts):
+def sample_unit_disk(n_pts, device: torch.device = "cpu") -> torch.Tensor:
     """Samples n_pts points uniformly inside the disk of center 0 and radius 1
 
     Args:
-        n_pts (int): number of points to sample 
+        n_pts (int): number of points to sample
+        device (torch.device, optional): on which device the points will be sampled. Defaults to "cpu".
 
     Returns:
-        np.ndarray: array of size (n_pts, 2) containing the sampled points.
+        torch.Tensor: array of size (n_pts, 2) containing the sampled points.
     """
-    r = np.sqrt(np.random.random(n_pts))
-    theta = 2*np.pi*np.random.random(n_pts)
-    pts = np.vstack([r*np.cos(theta), r*np.sin(theta)]).T
+    r = torch.sqrt(torch.rand(n_pts, device=device))
+    theta = 2*torch.pi*torch.rand(n_pts, device=device)
+    c, s = r*torch.cos(theta), r*torch.sin(theta)
+    pts = torch.concatenate([c.view(-1,1), s.view(-1, 1)], dim=1)
     return pts
 
 

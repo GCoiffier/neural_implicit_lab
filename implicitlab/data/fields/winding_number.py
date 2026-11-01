@@ -5,7 +5,7 @@ from scipy.spatial import KDTree
 
 from .base import FieldGenerator, UnsupportedGeometryFormat
 from ..geometry import GeometryType
-from .utils import pseudo_surface_from_polyline, estimate_normals, estimate_vertex_areas
+from .utils import estimate_normals, estimate_vertex_areas
 
 #######################################################################################
 
@@ -29,20 +29,18 @@ def WindingNumber(geom : M.mesh.Mesh):
         case GeometryType.POINT_CLOUD_3D:
             return _WindingNumber3D_PointCloud(geom)
         case GeometryType.POLYLINE_2D:
-            return _WindingNumber2D_Polyline(geom)
+            raise NotImplementedError
+            # return _WindingNumber2D_Polyline(geom)
         case _:
             raise UnsupportedGeometryFormat(geom)
 
 #######################################################################################
 
-class _WindingNumber2D_Polyline(FieldGenerator):
-    
-    def __init__(self, pl : M.mesh.PolyLine):
-        super().__init__()
-        self.V, self.F = pseudo_surface_from_polyline(pl)
-
-    def compute(self, query: np.ndarray) -> np.ndarray:
-        return igl.fast_winding_number(self.V, self.F, query)
+# class _WindingNumber2D_Polyline(FieldGenerator):
+#     def __init__(self, pl : M.mesh.PolyLine):
+#         super().__init__()
+#     def compute(self, query: np.ndarray) -> np.ndarray:
+#         return
 
 #######################################################################################
 
