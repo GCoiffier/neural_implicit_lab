@@ -1,6 +1,7 @@
 site_name: ImplicitLab
 
-theme: 
+theme:
+  name: "alloy"
   palette: 
     # Palette toggle for light mode
     - scheme: default
@@ -21,6 +22,10 @@ theme:
     - navigation.sections
     - navigation.indexes
     - toc.follow
+
+extra:
+  alloy:
+    accent_preset: violet
 
 plugins:
 - search
@@ -71,6 +76,9 @@ markdown_extensions:
   - pymdownx.snippets
   - pymdownx.superfences
   - footnotes
+
+extra_css:
+  - custom_css.css
 
 extra_javascript:
   - javascripts/mathjax.js

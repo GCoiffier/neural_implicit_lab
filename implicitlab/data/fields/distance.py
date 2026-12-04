@@ -80,7 +80,7 @@ class _Distance2DPolyline(_BaseDistance):
         square: bool
     ):
         super().__init__(signed, square)
-        self.bvh = M.spatial.BoundingVolumeHierarchy(np.asarray(polyline.vertices)[:,:2], polyline.edges, allow_oriented=self.signed)
+        self.bvh = M.spatial.BoundingVolumeHierarchy(np.asarray(polyline.vertices)[:,:2], polyline.edges)
 
     def compute(self, query: np.ndarray) -> np.ndarray:
         distance, _ = self.bvh.query_distance(query, oriented=self.signed)

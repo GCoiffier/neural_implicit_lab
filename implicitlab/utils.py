@@ -43,7 +43,7 @@ def forward_in_batches(
     Args:
         model (torch.nn.Module): the pytorch model to run
         inputs (torch.Tensor): Input array to be fed to the model. Also supports numpy array, which will be converted automatically.
-        device (torch.device): which device the computation should be run on.
+        device (torch.device | str): which device the computation should be run on.
         compute_grad (bool, optional): whether to also compute and returns the gradients of the model at the input points. Defaults to False.
         batch_size (int, optional): Batch size for the forward computation. Defaults to 2**16.
         use_tqdm (bool, optional): Whether to display a tqdm progress bar during computation. Defaults to False.
@@ -52,6 +52,7 @@ def forward_in_batches(
     Returns:
         torch.Tensor: the output `model(inputs)`. If `compute_grad` is set to True, also returns the gradients as another tensor.
     """
+    device = torch.device(device) # also accept strings such as "cuda" or "cpu"
     inputs = torch.as_tensor(inputs, dtype=torch.float32, device=device)
     n_inputs = inputs.shape[0]
     batch_starts = range(0, n_inputs, batch_size)

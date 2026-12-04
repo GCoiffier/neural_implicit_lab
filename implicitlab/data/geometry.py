@@ -1,5 +1,4 @@
 import mouette as M
-import meshio
 import numpy as np
 from enum import Enum
 
@@ -89,7 +88,7 @@ def prepare_geometry(geom : M.mesh.Mesh):
 
     match geom_type:
         case GeometryType.SURFACE_MESH_3D:
-            geom = M.mesh.triangulate(geom)
+            geom = M.mesh.subdivision.triangulate(geom)
             geom.geom_type = GeometryType.SURFACE_MESH_3D
             geom.dim = 3
         case _:
@@ -131,9 +130,5 @@ def load_geometry(file_path : str):
     Returns:
         mouette.mesh.Mesh: a geometry object (whose type depend on what's been read from the file). Can be a PointCloud, a Polyline or a SurfaceMesh.
     """
-    try:
-        raise NotImplementedError
-        geom = meshio.read(file_path)
-    except:
-        geom = M.mesh.load(file_path)
+    geom = M.mesh.load(file_path)
     return prepare_geometry(geom)
