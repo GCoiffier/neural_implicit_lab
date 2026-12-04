@@ -126,6 +126,9 @@ class DenseLipSDP(ImplicitModel):
             with_group_sort (bool, optional): whether to add a GroupSort2 between each layer to slightly increase accuracy. Defaults to True
         """
         super().__init__()
+        if dim_in > dim_hidden:
+            # ZeroPad1d with a negative padding silently crops the input instead of failing
+            raise ValueError(f"`dim_in` ({dim_in}) should not be larger than `dim_hidden` ({dim_hidden}): the input would be truncated.")
         layers = []
         layers.append(nn.ZeroPad1d((0, dim_hidden-dim_in)))
         # layers.append(torchlip.FrobeniusLinear(dim_in, dim_hidden, disjoint_neurons=False))
@@ -192,6 +195,9 @@ class DenseLipAOL(ImplicitModel):
             activation (torch.nn.Module, optional): Activation function to consider. Defaults to nn.ReLU().
         """
         super().__init__()
+        if dim_in > dim_hidden:
+            # ZeroPad1d with a negative padding silently crops the input instead of failing
+            raise ValueError(f"`dim_in` ({dim_in}) should not be larger than `dim_hidden` ({dim_hidden}): the input would be truncated.")
         layers = []
         layers.append(nn.ZeroPad1d((0, dim_hidden-dim_in)))
         for _ in range(n_layers):
@@ -270,6 +276,9 @@ class DenseLipCPL(ImplicitModel):
             with_group_sort (bool, optional): whether to add a GroupSort2 between each layer to slightly increase accuracy. Defaults to True
         """
         super().__init__()
+        if dim_in > dim_hidden:
+            # ZeroPad1d with a negative padding silently crops the input instead of failing
+            raise ValueError(f"`dim_in` ({dim_in}) should not be larger than `dim_hidden` ({dim_hidden}): the input would be truncated.")
         layers = []
         layers.append(nn.ZeroPad1d((0, dim_hidden-dim_in)))
         for _ in range(n_layers):

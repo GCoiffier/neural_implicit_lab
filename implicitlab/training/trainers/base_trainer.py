@@ -280,7 +280,7 @@ class Trainer:
         if self._has_scheduler:
             scheduler_cls, scheduler_args, scheduler_kwargs = self._scheduler_params
             self.scheduler = scheduler_cls(self.optimizer, *scheduler_args, **scheduler_kwargs)
-
+        self.metrics["epoch"] = 0
         train_model = torch.compile(model) if self.config.COMPILE else model
 
         for cb in self.callbacks: cb.callOnBeginTrain(self,model)

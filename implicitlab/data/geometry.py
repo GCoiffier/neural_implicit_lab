@@ -1,4 +1,5 @@
 import mouette as M
+from mouette.mesh.datatypes.base import Mesh
 import numpy as np
 from enum import Enum
 
@@ -26,7 +27,7 @@ class GeometryType(Enum):
     SURFACE_MESH_3D = 5
 
     @classmethod
-    def of_geometry_data(cls, geom : M.mesh.Mesh):
+    def of_geometry_data(cls, geom : Mesh):
         """Infers the geometry type of a mesh object from its class and the dimensionality of its vertex coordinates.
 
         Note:
@@ -70,7 +71,7 @@ class GeometryType(Enum):
         elif self in (GeometryType.POINT_CLOUD_3D, GeometryType.POLYLINE_3D, GeometryType.SURFACE_MESH_3D):
             return 3
 
-def is_normalized(mesh : M.mesh.Mesh) -> bool:
+def is_normalized(mesh : Mesh) -> bool:
     coords = np.asarray(mesh.vertices)
     return np.min(coords) >= -1 and np.max(coords) <= 1. 
 
@@ -80,7 +81,7 @@ def get_data_dimensionnality(mesh : M.mesh.Mesh) -> int:
     if span.size==2: return 2
     return np.sum((span/np.max(span))>1e-8)
 
-def prepare_geometry(geom : M.mesh.Mesh):
+def prepare_geometry(geom : Mesh):
     geom_type = GeometryType.of_geometry_data(geom)
     geom = M.transform.normalize(geom)
     geom.geom_type = geom_type

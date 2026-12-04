@@ -203,4 +203,6 @@ cython_debug/
 
 *.code-workspace
 neural_implicit_lab.code-workspace
+
 output/
+test_env/

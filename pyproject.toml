@@ -1,19 +1,20 @@
 [build-system]
 requires = [
-  "setuptools>=61.0",
+  "setuptools>=77.0",
 ]
 build-backend = "setuptools.build_meta"
 
 
 [project]
 name = "implicitlab"
-version = "0.6"
+version = "0.6.1"
 authors = [
   { name="Guillaume Coiffier" },
 ]
 description = ""
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -23,7 +24,7 @@ dependencies = [
   "tqdm",
   "numpy",
   "torch>=2.9.1",
-  "mouette>=2.0.1",
+  "mouette",
   "scikit-image",
   "scipy",
   "matplotlib",
@@ -36,3 +37,7 @@ dependencies = [
 [project.urls]
 "Homepage" = "https://github.com/GCoiffier/neural_implicit_lab"
 "Documentation" = "https://GCoiffier.github.io/neural_implicit_lab/"
+
+
+[tool.setuptools.packages.find]
+include = ["implicitlab*"]

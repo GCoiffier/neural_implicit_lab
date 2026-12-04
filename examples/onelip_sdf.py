@@ -65,13 +65,13 @@ elif geometry.dim == 3:
 # model = IL.nn.DenseLipBjorck(geometry.dim, layer_size, n_layers).to(DEVICE)
 # model = IL.nn.DenseLipAOL(geometry.dim, layer_size, n_layers2).to(DEVICE)
 # model = IL.nn.DenseLipCPL(geometry.dim, layer_size, n_layers).to(DEVICE)
-# model = IL.nn.DenseLipSDP(geometry.dim, layer_size, n_layers).to(DEVICE)
+model = IL.nn.DenseLipSDP(geometry.dim, layer_size, n_layers).to(DEVICE)
+# enc = IL.nn.encodings.LipschitzFourierEncoding(geometry.dim, layer_size // (2*geometry.dim)) # output_dim must be <= layer_size
+# model = IL.nn.ImplicitSequential(
+#     enc,
+#     IL.nn.DenseLipSDP(enc.output_dim, layer_size, n_layers)
+# ).to(DEVICE)
 
-enc = IL.nn.encodings.LipschitzFourierEncoding(geometry.dim, layer_size//4)
-model = IL.nn.ImplicitSequential(
-    enc,
-    IL.nn.DenseLipSDP(enc.output_dim, layer_size, n_layers)
-).to(DEVICE)
 print(f"{IL.nn.count_parameters(model)} parameters")
 
 
