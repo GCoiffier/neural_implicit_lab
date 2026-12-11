@@ -108,8 +108,12 @@ class _Distance3DMesh(_BaseDistance):
 
 class _Distance3DPolyline(_BaseDistance):
 
-    def __init__(self, pl: M.mesh.PolyLine, square: bool):
-        super().__init__(True, square)
+    def __init__(self,
+        pl: M.mesh.PolyLine,
+        signed: bool,
+        square: bool
+    ):
+        super().__init__(signed, square)
         self.pl = pl
         V = M.sampling.sample_polyline(self.pl, 100*len(self.pl.edges))
         self.tree = KDTree(V)
@@ -121,8 +125,12 @@ class _Distance3DPolyline(_BaseDistance):
 #######################################################################################
 
 class _Distance3DPointCloud(_BaseDistance):
-    def __init__(self, pc : M.mesh.PointCloud, square: bool):
-        super().__init__(True, square)
+    def __init__(self,
+        pc: M.mesh.PointCloud,
+        signed: bool,
+        square: bool
+    ):
+        super().__init__(signed, square)
         self.pc = pc
         self.tree = KDTree(self.pc.vertices)
     

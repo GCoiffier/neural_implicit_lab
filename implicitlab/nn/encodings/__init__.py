@@ -1,2 +1,3 @@
 from .encodings import FourierEncoding, RandomFourierEncoding, LipschitzFourierEncoding, HyperplaneEncoding, PointDistanceEncoding, GaussianPointDistanceEncoding
 from .hashgrid import MultiResDenseGridEncoding, MultiResHashGridEncoding
+from .rbf import MultiResRBFEncoding

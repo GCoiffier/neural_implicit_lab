@@ -105,11 +105,11 @@ def render_sdf_quad(render_path, contour_path, gradient_path, model, P0, P1, P2,
         batch_size (int, optional): Size of forward batches. Defaults to 2**15.
     """
     _model = prepare_model(model, device)
-    P0 = torch.as_tensor(P0, device=device)
-    dx = torch.as_tensor(P1 - P0, device=device)
-    dy = torch.as_tensor(P2 - P0, device=device)
+    dx = P1 - P0
+    dy = P2 - P0
     resY = round(res * M.geometry.norm(dy)/M.geometry.norm(dx))
     pts = generate_regular_grid(M.geometry.AABB((0.,0.), (1.,1.)), (res,resY), device) # flat unit grid
+    P0,dx,dy = (torch.as_tensor(_P, device=device) for _P in (P0, dx,dy))
     pts = P0 + pts[:,0:1]*dx + pts[:,1:2]*dy # apply linear transform to map the unit grid to the quad
     if gradient_path is not None:
         dist_values,grad_values = forward_in_batches(
@@ -155,7 +155,7 @@ def render_sdf_quad(render_path, contour_path, gradient_path, model, P0, P1, P2,
         print("GRAD NORM INTERVAL", (np.min(grad_img), np.max(grad_img)))
 
         plt.clf()
-        pos = plt.imshow(grad_img, vmin=0.5, vmax=1.5, cmap="bwr")
+        pos = plt.imshow(grad_img, vmin=0.1, vmax=1.9, cmap="bwr")
         plt.contour(img, levels=[0.], colors='k', linestyles="solid", linewidths=0.6)
         plt.axis("off")
         plt.colorbar(pos)

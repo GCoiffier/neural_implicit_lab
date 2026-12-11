@@ -72,6 +72,14 @@ class GeometryType(Enum):
             return 3
 
 def is_normalized(mesh : Mesh) -> bool:
+    """Returns True if the geometry is contained in the [-1,1]^d domain.
+
+    Args:
+        mesh (Mesh): input mesh
+
+    Returns:
+        bool: whether the mesh is normalized between -1 and 1.
+    """
     coords = np.asarray(mesh.vertices)
     return np.min(coords) >= -1 and np.max(coords) <= 1. 
 
@@ -81,6 +89,32 @@ def get_data_dimensionnality(mesh : M.mesh.Mesh) -> int:
     if span.size==2: return 2
     return np.sum((span/np.max(span))>1e-8)
 
+def _orient_polyline_counterclockwise(polyline):
+    """Reverses all the edges of a 2D polyline if it is oriented clockwise (negative signed area).
+    Signed distance and occupancy rely on a counter-clockwise orientation to determine the inside of the shape.
+
+    Only closed and consistently oriented polylines are considered, i.e. every vertex starts as many edges as it ends. Other polylines are returned unchanged.
+    Reversing all edges keeps holes oriented opposite to the outer boundary.
+
+    Args:
+        polyline (M.mesh.PolyLine): the 2D polyline.
+
+    Returns:
+        M.mesh.PolyLine: the polyline, oriented counter-clockwise.
+    """
+    V = np.asarray(polyline.vertices)[:, :2]
+    E = np.asarray(polyline.edges, dtype=int)
+    n_starts = np.bincount(E[:, 0], minlength=len(V))
+    n_ends = np.bincount(E[:, 1], minlength=len(V))
+    if not np.array_equal(n_starts, n_ends):
+        return polyline
+    # shoelace formula
+    signed_area = 0.5 * np.sum(V[E[:, 0], 0] * V[E[:, 1], 1] - V[E[:, 1], 0] * V[E[:, 0], 1])
+    if signed_area >= 0:
+        return polyline
+    return M.mesh.from_arrays(np.asarray(polyline.vertices), E=E[:, ::-1].copy())
+
+
 def prepare_geometry(geom : Mesh):
     geom_type = GeometryType.of_geometry_data(geom)
     geom = M.transform.normalize(geom)
@@ -88,6 +122,10 @@ def prepare_geometry(geom : Mesh):
     geom.dim = geom_type.dim
 
     match geom_type:
+        case GeometryType.POLYLINE_2D:
+            geom = _orient_polyline_counterclockwise(geom)
+            geom.geom_type = GeometryType.POLYLINE_2D
+            geom.dim = 2
         case GeometryType.SURFACE_MESH_3D:
             geom = M.mesh.subdivision.triangulate(geom)
             geom.geom_type = GeometryType.SURFACE_MESH_3D
@@ -96,6 +134,39 @@ def prepare_geometry(geom : Mesh):
             # Nothing to do in other cases
             pass
     return geom
+
+
+def _orient_boundary_edges(surface, boundary, vertex_map) -> np.ndarray:
+    """Orients the edges of the boundary of a 2D surface mesh so that the interior of the mesh lies on their left (counter-clockwise orientation).
+    Needed for signed distance computations, which rely on this orientation to determine the inside of the shape.
+
+    Args:
+        surface (M.mesh.SurfaceMesh): the 2D surface mesh.
+        boundary (M.mesh.PolyLine): its boundary, as extracted by `M.processing.extract_boundary_of_surface`.
+        vertex_map (dict): map from surface vertices to boundary vertices.
+
+    Returns:
+        np.ndarray: the oriented edges of the boundary.
+    """
+    V = np.asarray(surface.vertices)[:, :2]
+    opposite_vertex = dict() # oriented edge (i,j) of a face -> third vertex of this face
+    for (i, j, k) in surface.faces:
+        opposite_vertex[(i, j)] = k
+        opposite_vertex[(j, k)] = i
+        opposite_vertex[(k, i)] = j
+    boundary_to_surface = {b: s for s, b in vertex_map.items()}
+
+    edges = []
+    for (a, b) in boundary.edges:
+        i, j = boundary_to_surface[a], boundary_to_surface[b]
+        k = opposite_vertex.get((i, j), opposite_vertex.get((j, i)))
+        edge, to_opposite = V[j] - V[i], V[k] - V[i]
+        det = edge[0] * to_opposite[1] - edge[1] * to_opposite[0]
+        if det > 0: # third vertex is on the left
+            edges.append((a, b))
+        else:
+            edges.append((b, a))
+    return np.asarray(edges, dtype=int)
 
 
 def extract_boundary_polyline_from_2D_mesh(geometry):
@@ -111,7 +182,9 @@ def extract_boundary_polyline_from_2D_mesh(geometry):
     """
     if geometry.geom_type != GeometryType.SURFACE_MESH_2D:
         return geometry
-    boundary_curve = M.processing.extract_boundary_of_surface(geometry)[0]
+    boundary_curve, vertex_map = M.processing.extract_boundary_of_surface(geometry)
+    edges = _orient_boundary_edges(geometry, boundary_curve, vertex_map)
+    boundary_curve = M.mesh.from_arrays(np.asarray(boundary_curve.vertices), E=edges)
     boundary_curve.geom_type = GeometryType.POLYLINE_2D
     boundary_curve.dim = 2
     return boundary_curve
@@ -123,7 +196,8 @@ def load_geometry(file_path : str):
     Note:
         By convention:  
         - The geometry object is normalized so that it fits the unit box [-1, 1]^d (where d is its dimension).  
-        - All surface meshes are triangulated at import
+        - All surface meshes are triangulated at import  
+        - All 2D polylines are oriented in a counterclockwise order
 
     Args:
         file_path (str): path to the file. Supported formats are .obj, .mesh, .stl, .xyz and .geogram_ascii

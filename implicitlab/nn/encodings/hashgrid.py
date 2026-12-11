@@ -16,9 +16,8 @@ def smoothstep(x):
 
 class _DenseGrid(nn.Module):
     """
-    Dense feature grid of (n_cells+1)^dim vertices over an axis-aligned bounding box domain.
-    Values are (multi)linearly interpolated with a single fused F.grid_sample kernel (forward and backward).
-    Points outside the domain take the value of the closest boundary point.
+    Dense grid of (n_cells+1)^dim feature vectors over [-1,1]^dim, interpolated with F.grid_sample.
+    Points outside of [-1,1]^dim take the value of the closest boundary point.
     """
 
     def __init__(self, dim, n_cells, n_features, smooth=False):
@@ -28,17 +27,17 @@ class _DenseGrid(nn.Module):
         self.n_features = n_features
         self.smooth = smooth
 
-        # channels-first layout expected by grid_sample: (1, F, [z,] y, x)
+        # shape expected by grid_sample: (1, F, [z,] y, x)
         grid_values = torch.zeros((1, n_features) + (n_cells+1,)*dim)
         grid_values.uniform_(-1e-3, 1e-3)
         self.grid_values = nn.Parameter(grid_values, requires_grad=True)
 
     def forward(self, x):
         if self.smooth:
-            # remapping the local coordinates by a smoothstep turns linear into smoothstep interpolation
-            t = (x + 1) * (0.5*self.n_cells)
-            c = torch.floor(t.detach()).clamp_(0, self.n_cells-1)
-            x = (c + smoothstep(t - c)) * (2/self.n_cells) - 1
+            # apply a smoothstep to the coordinates inside each cell
+            local_coords = (x + 1) * (0.5*self.n_cells)
+            cell = torch.floor(local_coords.detach()).clamp_(0, self.n_cells-1)
+            x = (cell + smoothstep(local_coords - cell)) * (2/self.n_cells) - 1
         x = x.view((1,)*self.dim + (-1, self.dim))
         out = F.grid_sample(self.grid_values, x.to(self.grid_values.dtype), mode="bilinear", padding_mode="border", align_corners=True)
         return out.view(self.n_features, -1).t()
@@ -65,7 +64,7 @@ class MultiResDenseGridEncoding(ImplicitModel):
             The number of parameters can quickly blow up if large resolutions are used. The default finest_resolution of 128 already reaches in the millions. For better scaling, see the `MultiResHashGridEncoding` class.
 
         Warning:
-            As this encoding relies on `F.grid_sample`, it cannot be differentiated twice. That means that any loss on the derivatives of the neural implicit will fail if the model contains this encoding.
+            As this encoding relies on `torch.nn.functional.grid_sample`, it cannot be differentiated twice. That means that any loss on the derivatives of the neural implicit will fail if the model contains this encoding.
 
         Args:
             input_dim (int): dimension of the input. This class only supports 2D or 3D inputs.
@@ -87,9 +86,9 @@ class MultiResDenseGridEncoding(ImplicitModel):
 
         self.domain = domain if domain is not None else AABB.unit_cube(self.input_dim)
         
-        # affine map from the domain to [-1,1]^dim (align_corners=True: -1 / 1 are the boundary vertices)
-        mini = torch.tensor(np.asarray(domain.mini, dtype=np.float64)[:input_dim])
-        span = torch.tensor(np.asarray(domain.span, dtype=np.float64)[:input_dim])
+        # affine map from the domain to [-1,1]^dim
+        mini = torch.tensor(np.asarray(self.domain.mini, dtype=np.float64)[:input_dim])
+        span = torch.tensor(np.asarray(self.domain.span, dtype=np.float64)[:input_dim])
         self.register_buffer("scale", (2/span).float(), persistent=False)
         self.register_buffer("shift", (-1 - 2*mini/span).float(), persistent=False)
 
@@ -244,13 +243,15 @@ class MultiResHashGridEncoding(ImplicitModel):
         self.finest_resolution = finest_resolution
 
         self.domain = domain if domain is not None else AABB.unit_cube(self.input_dim)
-        self.register_buffer("mini", torch.tensor(domain.mini, dtype=torch.float32), persistent=False)
-        self.register_buffer("span", torch.tensor(domain.span, dtype=torch.float32), persistent=False)
+        self.register_buffer("mini", torch.tensor(self.domain.mini, dtype=torch.float32), persistent=False)
+        self.register_buffer("span", torch.tensor(self.domain.span, dtype=torch.float32), persistent=False)
         
         # from paper [1] eq (3)
 
         levels = []
         if n_levels == 1:
+            n_verts = (finest_resolution+1) ** input_dim
+            hashmap_size = min(n_verts, 2 ** log2_hashmap_size)
             levels = [_HashGrid(dim = input_dim, 
                                 n_features=n_features_per_level, 
                                 hashmap_size=hashmap_size, 

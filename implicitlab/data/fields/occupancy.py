@@ -47,14 +47,12 @@ class _Occupancy2D(_BaseOccupancy):
     def __init__(self, geom : M.mesh.PolyLine, v_in, v_out, v_on):
         super().__init__(v_in, v_out, v_on)
         self.geom_object = geom
-        V = np.ascontiguousarray(geom.vertices)
+        V = np.ascontiguousarray(np.asarray(geom.vertices)[:,:2])
         E = np.ascontiguousarray(geom.edges)
         self.bvh = M.spatial.BoundingVolumeHierarchy(V, E)
 
     def compute(self, query : np.ndarray) -> np.ndarray:
-        if query.shape[1]==2:
-            query = np.hstack((query, np.zeros((query.shape[0], 1))))
-        sdf, _ = self.bvh.query_distance(query, oriented=True)
+        sdf, _ = self.bvh.query_distance(query[:,:2], oriented=True)
         occ = np.where(sdf<=0., self.v_in, self.v_out)
         return occ
 

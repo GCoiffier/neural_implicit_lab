@@ -24,9 +24,11 @@ In addition to the capabilities of mouette classes, each geometrical object is a
 :::implicitlab.data.geometry
     options:
         heading_level: 3
-        filters:
-            - "!GeometryType"
+        members:
+            - is_normalized
+            - load_geometry
 
+## Geometry sampling
 
 :::implicitlab.data.sample_utils
     options:

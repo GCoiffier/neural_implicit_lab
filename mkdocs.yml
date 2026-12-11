@@ -115,5 +115,7 @@ nav:
     - implicitlab.queries:
       - "documentation/queries.md"
       - "documentation/visualize.md"
-    - "documentation/diff_op.md"
-    - "documentation/utils.md"
+    - Utilities:
+      - "documentation/diff_op.md"
+      - "documentation/spatial.md"
+      - "documentation/utils.md"

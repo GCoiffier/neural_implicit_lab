@@ -15,4 +15,5 @@ from . import nn
 from . import training
 from . import utils
 from . import diff_op
+from . import spatial
 from .queries import queries, visualize

@@ -25,7 +25,7 @@ sampling_strat = IL.sampling_strategies.CombinedStrategy([
     IL.sampling_strategies.NearGeometryGaussian(geometry)
 ], [1., 1.])
 sampler = IL.PointSampler(geometry, sampling_strat, field)
-points, val = sampler.sample(2**20, on_ratio=0.1)
+points, val = sampler.sample(2**21, on_ratio=0.1)
 train_data = IL.data.make_tensor_dataset((points, val))
 
 if HASH:

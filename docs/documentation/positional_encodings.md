@@ -12,16 +12,27 @@ model = IL.nn.ImplicitSequential(
 )
 ```
 
+## Frequency encodings
+
 :::implicitlab.nn.encodings.encodings
     options:
-        heading_level: 2
+        heading_level: 3
         inherited_members: false
 
 
+## Spatial encodings
+
 :::implicitlab.nn.encodings.hashgrid
     options:
-        heading_level: 2
+        heading_level: 3
         inherited_members: false
         members:
             - MultiResDenseGridEncoding
             - MultiResHashGridEncoding
+
+:::implicitlab.nn.encodings.rbf
+    options:
+        heading_level: 3
+        inherited_members: false
+        members:
+            - MultiResRBFEncoding

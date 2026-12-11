@@ -6,9 +6,10 @@ import os
 from data.test_data import *
 
 def test_save_and_load():
+    encoding = IL.nn.encodings.RandomFourierEncoding(2, 64)
     model = IL.nn.ImplicitSequential(
-        IL.nn.encodings.RandomFourierEncoding(2, 64),
-        IL.nn.MultiLayerPerceptron(64, 128, 3)
+        encoding,
+        IL.nn.MultiLayerPerceptron(encoding.output_dim, 128, 3)
     )
     inputs = torch.rand((1000,2))
     with torch.no_grad():

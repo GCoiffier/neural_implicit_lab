@@ -49,7 +49,6 @@ The signed distance function is notoriously a 1-Lipschitz function, and using 1-
         filters:
             - "!parameter_singular_values"
 
-
 ## Utilities
 
 :::implicitlab.nn.utils
